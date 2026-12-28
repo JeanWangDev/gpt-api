@@ -1,0 +1,82 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: proxy-admin
+  # 数据源按 profile 切换：mysql = 线上 TiDB / MySQL；h2 = 本地零依赖跑通
+  # 默认走 mysql（可用环境变量 SPRING_PROFILES_ACTIVE 覆盖）
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:mysql}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+app:
+  jwt:
+    # 上线必须换掉，且长度 >= 32；真实值放环境变量 JWT_SECRET
+    secret: ${JWT_SECRET:proxy-admin-dev-only-jwt-secret-change-me}
+    expire-hours: 12
+  # 账号密码落库加密用的 AES key（16/24/32 字符）；真实值放环境变量 AES_KEY
+  aes-key: ${AES_KEY:ProxyAdminDevOnlyAesKey012345678}
+
+  # 代充授权（ChatGPT accessToken）有效性校验
+  # remote=true 时拿 token 请求 chatgpt.com/backend-api/me：200 有效 / 401 失效 / 连不上=未验证
+  # 服务器在国内直连不通时，把 proxy 配上本机代理，如 http://127.0.0.1:7890；海外机器留空即可
+  cgpt:
+    verify:
+      remote: ${CHATGPT_VERIFY_REMOTE:true}
+      proxy: ${CHATGPT_VERIFY_PROXY:}
+      timeout-ms: ${CHATGPT_VERIFY_TIMEOUT_MS:3000}
+      # strict=true：连不上 OpenAI 就不许下单（最严）；false：标记「未联网校验」仍放行，后台去上游前手动复验
+      strict: ${CHATGPT_VERIFY_STRICT:false}
+  # 首次启动自动创建的超管
+  default-admin:
+    username: ${ADMIN_USER:admin}
+    password: ${ADMIN_PASSWORD:admin123}
+
+  # 号码供应商：MOCK 假号跑流程 / FIVESIM 一次性 / GOTSMS 长期租用
+  sms:
+    provider: FIVESIM
+    fivesim:
+      base-url: https://5sim.net/v1
+      # 优先读环境变量 FIVESIM_KEY，方便线上换 key 不用改代码；没配环境变量时用这里写死的那把
+      api-key: "${FIVESIM_KEY:}"   # key 放在 backend/.env.local，由 start.sh 注入，不进代码
+      operator: any
+      # 5sim 报价是美元（已用 guest/prices 实拉核对：美国 openai $0.20、英国 $0.06）→ 美元折人民币
+      price-to-cny: 7.2
+    gotsms:
+      base-url: https://api.gotsms.org
+      api-key: ""
+      # 拿到 GotSMS 后台文档后核对这四个 path，只改配置不动代码
+      path-get-number: /api/get-number
+      path-get-code: /api/get-code
+      path-cancel: /api/cancel
+      # 续租同一个号码。若 GotSMS 后台没有这个接口，留空即可：系统会明确报"不支持续租"，走换号兜底
+      path-renew: /api/renew
+      price-to-cny: 7.2
+
+  # 邮箱收信：catch-all 域名下所有地址共用一个 IMAP 主邮箱
+  mail:
+    imap-host: ""
+    imap-port: 993
+    imap-user: ""
+    imap-password: ""
+    imap-folder: INBOX
+    scan-limit: 20
+
+logging:
+  level:
+    root: info
+    com.aipassly.proxy: debug

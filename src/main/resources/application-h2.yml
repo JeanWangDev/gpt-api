@@ -1,0 +1,17 @@
+# 本地零依赖模式：H2 文件库，不装 MySQL 也能跑通全部功能
+spring:
+  datasource:
+    # 注意：不要加 AUTO_SERVER=TRUE。开了它会走 TCP 自连，本机被代理/VPN 劫持 localhost 时
+    # 会出现 "Connection is broken: java.io.EOFException"，嵌入式模式最稳。
+    url: jdbc:h2:file:./data/proxy;MODE=MySQL;DATABASE_TO_LOWER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+  h2:
+    console:
+      # 仅本地 H2 模式挂控制台；mysql 模式下不挂，免得误连线上库
+      enabled: true
+      path: /h2-console

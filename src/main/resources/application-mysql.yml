@@ -1,0 +1,28 @@
+# 线上数据源：TiDB Cloud Serverless（MySQL 8.0 协议兼容，端口 4000，强制 TLS）
+# 换成本地/自建 MySQL 只改 url、username、password 三行即可
+spring:
+  datasource:
+    # 全部走环境变量，代码里不留任何线上库地址与凭据：DB_URL / DB_USER / DB_PASS
+    # 实际值放在 backend/.env.local（已被 .gitignore 排除）
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/proxy?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&sslMode=REQUIRED&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&useServerPrepStmts=true&cachePrepStmts=true&connectTimeout=10000&socketTimeout=60000}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USER:root}
+    password: ${DB_PASS:}
+    hikari:
+      pool-name: tidb-pool
+      maximum-pool-size: 8
+      minimum-idle: 2
+      connection-timeout: 15000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      validation-timeout: 5000
+  jpa:
+    hibernate:
+      # 首次建表用 update；表结构稳定后可改 validate，改字段用脚本迁移
+      ddl-auto: update
+    # dialect 交给 Hibernate 从连接元数据自动识别，别再手写（写了会报 HHH90000025 警告）
+    properties:
+      hibernate:
+        jdbc:
+          # TiDB 侧按东八区存，避免展示层与库内时间错 8 小时
+          time_zone: Asia/Shanghai
